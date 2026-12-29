@@ -73,8 +73,28 @@ function doFollowup(db, ctx, a) {
   return [`${who(a)}: фоллоу-ап записан (ФУ ${(a.fu_count || 0) + 1}), следующий ${fmtDMY(addDays(ctx.today, 2))}`];
 }
 
-function doSend(db, ctx, a, { packId, beatIds = [], platform }) {
+// письмо ставится в очередь; отправляет ноутбук и только после успеха записывает отправку
+function queueMail(db, ctx, a, packId, beatIds = []) {
+  if (!/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(String(a.contacts).trim())) return [`${who(a)}: в контактах нет одного email-адреса`];
+  if (!packId && !beatIds.length) return [`${who(a)}: не указан пак или биты`];
+  if (packId && packId !== 'ВПИС' && !db.prepare("SELECT 1 FROM beat_packs WHERE pack_id=? AND beats_inside<>''").get(packId)) return [`Пак ${packId} не найден или в нём нет битов`];
+  const what = packId || beatIds.join(' ');
+  if (db.prepare('SELECT 1 FROM outbox WHERE artist_id=? AND pack_id=? AND beat_ids=?').get(a.id, packId || '', beatIds.join(' '))
+    && db.prepare("SELECT 1 FROM outbox WHERE artist_id=? AND pack_id=? AND beat_ids=? AND status<>'отправлено'").get(a.id, packId || '', beatIds.join(' '))) return [`${who(a)}: письмо ${what} уже в списке («письма»)`];
+  db.prepare("INSERT INTO outbox (artist_id,pack_id,beat_ids,created,status,error) VALUES (?,?,?,?,'ждёт','')").run(a.id, packId || '', beatIds.join(' '), ctx.today);
+  return [`${who(a)}: письмо ${what} поставлено в очередь, уйдёт с ноутбука`];
+}
+
+function doOutbox(db, what) {
+  if (what === 'повторить') return [`Отправим повторно: ${db.prepare("UPDATE outbox SET status='ждёт', error='' WHERE status='ошибка'").run().changes}`];
+  if (what === 'отменить') return [`Отменено писем: ${db.prepare("DELETE FROM outbox WHERE status IN ('ждёт','ошибка')").run().changes}`];
+  const rows = db.prepare("SELECT * FROM outbox WHERE status<>'отправлено'").all();
+  return rows.length ? rows.map((r) => `${r.artist_id} ${r.pack_id || r.beat_ids}: ${r.status}${r.error ? ' (' + r.error + ')' : ''}`) : ['Неотправленных писем нет'];
+}
+
+function doSend(db, ctx, a, { packId, beatIds = [], platform, live }) {
   const plat = platform || a.platform;
+  if (live && plat === 'mail') return queueMail(db, ctx, a, packId, beatIds);
   const f = { lad: ctx.today, sud: addDays(ctx.today, 2) };
   const lines = [];
   if (a.stage === 0 && (a.ps_count || 0) === 0) {
@@ -92,7 +112,6 @@ function doSend(db, ctx, a, { packId, beatIds = [], platform }) {
     lines.unshift(`${who(a)}: отправлен пак ${packId}, следующая отправка ${fmtDMY(f.sud)}`);
   } else return [`${who(a)}: не указан пак или биты. Пример: отправил DL10 ${a.id.slice(1)}`];
   update(db, a.id, f, ctx);
-  if (plat === 'mail') lines.push('почта: запись сделана, само письмо через Gmail подключим на этапе 8');
   return lines;
 }
 
@@ -279,8 +298,8 @@ function doConfirm(db, ctx, p) {
     else {
       const next = r.next_pnb;
       if (!next || next === NEED) lines.push(`${who(a)}: нечего отправлять (${NEED}). Используй: отправил DL10 ${a.id.slice(1)}`);
-      else if (/^\d+$/.test(next)) lines.push(...doSend(db, ctx, a, { beatIds: [next] }));
-      else lines.push(...doSend(db, ctx, a, { packId: next }));
+      else if (/^\d+$/.test(next)) lines.push(...doSend(db, ctx, a, { beatIds: [next], live: true }));
+      else lines.push(...doSend(db, ctx, a, { packId: next, live: true }));
     }
   }
   return lines;
@@ -312,6 +331,8 @@ export function runCommand(db, text, { today = todayIn(), source = 'app' } = {})
         return rows.length ? [`История покупок ${who(a)}:`, ...rows.map((r) => `${fmtDMY(r.date)} — ${r.status}, $${r.amount}, ${r.beat} (${r.license_type})`)] : [`${who(a)}: покупок нет`];
       });
       case 'reminder': return doReminder(db, ctx, p);
+      case 'outbox': return doOutbox(db, p.what);
+      case 'vpis': return each(p.targets, (a) => queueMail(db, ctx, a, 'ВПИС'));
       case 'stats': return statsLines(db, ctx, p.period);
       case 'queue': return formatQueue(queueRows(db, today), today);
       default: return ['Не распознал команду'];

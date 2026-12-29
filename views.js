@@ -8,6 +8,7 @@ export function bootstrap(db) {
     packs: all('SELECT p.pack_id,p.beats_inside,p.source,o.pref_type,o.ord FROM beat_packs p LEFT JOIN pack_order o ON o.pack_id=p.pack_id ORDER BY o.pref_type IS NULL, o.pref_type, o.ord, p.pack_id'),
     clients: all('SELECT artist_id,inst,date,status,amount,beat,license_type FROM clients ORDER BY date DESC, rowid_ DESC'),
     reminders: all(`SELECT rowid_ AS id,artist_id,date,message FROM reminders WHERE status='ожидание' ORDER BY date LIMIT 100`),
+    outbox: all("SELECT artist_id,pack_id,beat_ids,status,error FROM outbox WHERE status<>'отправлено'"),
     meta: { today, artists: count('artists'), blast: count('email_blast'), packs: count('beat_packs'), beats: count('beats') },
   };
 }

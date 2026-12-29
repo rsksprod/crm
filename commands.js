@@ -170,6 +170,8 @@ function parseCore(text, today) {
   const lower = text.trim().toLowerCase();
   if (!lower) return { type: 'unknown' };
 
+  if (/^письма( (повторить|отменить))?$/.test(lower)) return { type: 'outbox', what: tokens[1]?.toLowerCase() || 'list' };
+  if (/^впис отправить /.test(lower)) return { type: 'vpis', targets: tokens.slice(2) };
   if (startsWithWord(lower, 'статистика')) return { type: 'stats', period: tokens.slice(1).join(' ') };
   if (startsWithWord(lower, 'напоминание')) return parseReminder(tokens);
   if (lower.startsWith('новый битпак')) return parseNewPack(tokens);
@@ -208,7 +210,7 @@ function parseCore(text, today) {
     if (bi !== -1) { head = tokens.slice(0, bi); beatIds = tokens.slice(bi + 1).filter((t) => /^\d+$/.test(t)); }
     const pk = head.find((t) => /^[A-Za-z]+\d+$/.test(t) && !/^a\d+$/i.test(t) && t.length <= 10) || head.find((t) => /^@[^_\s]+_[^_\s]+_\d+$/.test(t));
     if (pk) { packId = pk.startsWith('@') ? pk : pk.toUpperCase(); skip.push(pk.toLowerCase()); }
-    return { type: 'send', platform, packId, beatIds, targets: stripWords(head, skip).filter(isTarget) };
+    return { type: 'send', live: lower.startsWith('отправить'), platform, packId, beatIds, targets: stripWords(head, skip).filter(isTarget) };
   }
 
   // стадии и подстадии

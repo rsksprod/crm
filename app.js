@@ -56,7 +56,7 @@ async function linkSettings() {
 function apply(d) {
   try { localStorage.setItem('crm:boot', JSON.stringify(d)); } catch { /* нет места: не страшно */ }
   state.queue = { today: d.today, rows: d.queue }; state.artists = d.artists; state.packs = d.packs;
-  state.clients = d.clients; state.reminders = d.reminders; state.meta = d.meta; state.stats = null;
+  state.clients = d.clients; state.reminders = d.reminders; state.meta = d.meta; state.outbox = d.outbox || []; state.stats = null;
 }
 function banner() {
   const el = $('#banner'), c = window.crm;
@@ -131,9 +131,15 @@ async function stageMenu(id) {
 
 // ---------- общие действия над артистом ----------
 async function sendPack(id) {
-  const v = await modal('Отправка', [{ key: 'p', label: 'Пак (DL10) или номера битов через пробел', placeholder: 'DL10  или  761 762' }], 'Записать');
-  if (!v || !v.p) return;
-  if (/^[\d\s]+$/.test(v.p)) await run(`отправил ${id} биты ${v.p}`); else await run(`отправил ${v.p.split(/\s+/)[0]} ${id}`);
+  const mail = state.artists.find((x) => x.id === id)?.platform === 'mail';
+  const fields = [{ key: 'p', label: 'Пак (DL10) или номера битов через пробел', placeholder: 'DL10  или  761 762' }];
+  if (mail) fields.unshift({ key: 'how', label: 'Что сделать', options: [['send', 'Отправить письмом'], ['log', 'Только записать: уже отправил сам'], ['vpis', 'Отправить впис-биты из папки']] });
+  const v = await modal('Отправка', fields, 'Готово');
+  if (!v) return;
+  if (v.how === 'vpis') { await run(`впис отправить ${id}`); return; }
+  if (!v.p) return;
+  const [verb, tail] = v.how === 'send' ? ['отправить', ' почта'] : ['отправил', ''];
+  await run(/^[\d\s]+$/.test(v.p) ? `${verb} ${id} биты ${v.p}${tail}` : `${verb} ${v.p.split(/\s+/)[0]} ${id}${tail}`);
 }
 async function paymentForm(id) {
   const v = await modal('Записать оплату', [
@@ -291,7 +297,7 @@ function renderMoney() {
 function renderMore() {
   const m = state.meta, rem = state.reminders || [];
   return [h('h1', null, 'Ещё'),
-    h('div', { class: 'box' }, h('div', { class: 'kv' }, h('span', null, 'Google'), h('span', null, window.crm.online ? 'на связи' : window.crm.error)), h('button', { class: 'btn', onclick: linkSettings }, 'Настроить связь'), m ? [h('div', { class: 'kv' }, h('span', null, 'Артистов'), h('span', null, String(m.artists))), h('div', { class: 'kv' }, h('span', null, 'В рассыле'), h('span', null, String(m.blast))), h('div', { class: 'kv' }, h('span', null, 'Паков / битов'), h('span', null, `${m.packs} / ${m.beats}`))] : null),
+    h('div', { class: 'box' }, h('div', { class: 'kv' }, h('span', null, 'Google'), h('span', null, window.crm.online ? 'на связи' : window.crm.error)), h('button', { class: 'btn', onclick: linkSettings }, 'Настроить связь'), h('div', { class: 'meta' }, 'Версия приложения: 4')), h('div', { class: 'sec' }, 'Письма'), h('div', { class: 'box' }, (state.outbox || []).map((o) => h('div', { class: 'kv' }, h('span', null, `${o.artist_id} · ${o.pack_id || o.beat_ids}`), h('span', null, o.error || o.status))), (state.outbox || []).length ? h('div', { class: 'line' }, h('button', { class: 'btn small', onclick: () => run('письма повторить') }, 'Повторить'), h('button', { class: 'btn small', onclick: () => run('письма отменить') }, 'Отменить')) : h('div', { class: 'meta' }, 'Неотправленных нет'), m ? [h('div', { class: 'kv' }, h('span', null, 'Артистов'), h('span', null, String(m.artists))), h('div', { class: 'kv' }, h('span', null, 'В рассыле'), h('span', null, String(m.blast))), h('div', { class: 'kv' }, h('span', null, 'Паков / битов'), h('span', null, `${m.packs} / ${m.beats}`))] : null),
     h('div', { class: 'sec' }, h('span', null, 'Напоминания'), rem.length ? h('button', { class: 'chip', onclick: async () => { if (await confirmBox('Закрыть все напоминания, включая будущие?')) run('напоминание все готово'); } }, 'Все готово') : null), rem.length ? rem.map((r) => h('div', { class: 'row' }, h('div', { class: 'rowhead' }, h('div', null, h('div', { class: 'nick' }, r.message), h('div', { class: 'meta' }, `${dmyFull(r.date)} · ${r.artist_id}`)), remButtons(r)))) : h('div', { class: 'empty' }, 'Напоминаний нет'),
     h('div', { class: 'sec' }, 'Разделы позже'), h('div', { class: 'sub' }, 'Рассыл-база, шаблоны писем, порядок паков, бэкапы и доступ добавим по мере этапов 7-9.')];
 }
