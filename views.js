@@ -9,7 +9,7 @@ export function bootstrap(db) {
     clients: all('SELECT artist_id,inst,date,status,amount,beat,license_type FROM clients ORDER BY date DESC, rowid_ DESC'),
     reminders: all(`SELECT rowid_ AS id,artist_id,date,message FROM reminders WHERE status='ожидание' ORDER BY date LIMIT 100`),
     outbox: all("SELECT artist_id,pack_id,beat_ids,status,error FROM outbox WHERE status<>'отправлено'"),
-    meta: { today, artists: count('artists'), blast: count('email_blast'), packs: count('beat_packs'), beats: count('beats') },
+    meta: { sender: db.prepare("SELECT value FROM meta WHERE key='sender'").get()?.value || '1', today, artists: count('artists'), blast: count('email_blast'), packs: count('beat_packs'), beats: count('beats') },
   };
 }
 export function card(db, id) {

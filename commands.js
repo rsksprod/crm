@@ -59,7 +59,7 @@ const PLATFORM_WORDS = {
   cloud: ['облако', 'диск', 'драйв', 'google', 'drive', 'dropbox', 'cloud'],
 };
 const platformOf = (w) => Object.keys(PLATFORM_WORDS).find((k) => PLATFORM_WORDS[k].includes(w)) || null;
-const ACCOUNTS = { 1: '@rockstar__kiss', 2: '@rockstarkiss.wav', 3: '@rockstarkiss.mgmnt', 4: '@rockstar__kiss.mgmnt' };
+const ACCOUNTS = { 1: '@ydasound', 2: '@ydasound.wav', 3: '@ydasound_mgmnt', 4: '@ydasound.mgmnt' };
 
 function parseAdd(text) {
   let tokens = text.trim().split(/\s+/);
@@ -224,6 +224,11 @@ function parseCore(text, today) {
 }
 
 export function parse(text, today) {
+  // «ящик 2» — почта по умолчанию; «ящик2» в команде отправки — почта только для неё
+  const def = text.trim().match(/^ящик ([12])$/i);
+  if (def) return { type: 'sender', sender: def[1] };
+  const box = text.match(/(^|\s)ящик([12])(?=\s|$)/i);
+  if (box) return { ...parse(text.replace(box[0], ' ').trim(), today), sender: box[2] };
   const direct = parseCore(text, today);
   if (direct.type !== 'unknown') return direct;
   // «12 назвал цены» → «назвал цены 12»

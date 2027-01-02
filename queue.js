@@ -2,7 +2,7 @@
 const BAD_SUBSTAGES = new Set(['3.3', '4.1', '4.2', '5.3', '9.5']);
 const ANTI = new Set(['Тёплый', 'Купил', 'Постоянник']);
 const PLATFORM_RANK = { mail: 1, imessage: 2, discord: 3, telegram: 4 };
-const ACCOUNT_RANK = { '@rockstar__kiss': 1, '@rockstarkiss.wav': 2, '@rockstarkiss.mgmnt': 3, '@rockstar__kiss.mgmnt': 4 };
+const ACCOUNT_RANK = { '@ydasound': 1, '@ydasound.wav': 2, '@ydasound_mgmnt': 3, '@ydasound.mgmnt': 4 };
 const PRIORITY_RANK = { 'очень высокий': 1, 'высокий': 2, 'обычный': 3, 'низкий': 4 };
 export const ACTIONS = { SEND: 'Отправка', FOLLOW: 'Фоллоу ап', CONFIRM: 'РАССЫЛ/ОСТАВИТЬ/УДАЛИТЬ?' };
 const ACTION_RANK = { [ACTIONS.SEND]: 1, [ACTIONS.FOLLOW]: 2, [ACTIONS.CONFIRM]: 3 };

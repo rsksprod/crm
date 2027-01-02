@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS pack_order (
 CREATE TABLE IF NOT EXISTS beats (
   beat_id TEXT PRIMARY KEY, file_name TEXT, telegram_file_id TEXT, file_type TEXT,
   added_at TEXT, local_path TEXT);
-CREATE TABLE IF NOT EXISTS outbox (rowid_ INTEGER PRIMARY KEY AUTOINCREMENT, artist_id TEXT, pack_id TEXT, beat_ids TEXT, created TEXT, status TEXT, error TEXT);
+CREATE TABLE IF NOT EXISTS outbox (rowid_ INTEGER PRIMARY KEY AUTOINCREMENT, artist_id TEXT, pack_id TEXT, beat_ids TEXT, created TEXT, status TEXT, error TEXT, sender TEXT);
 CREATE TABLE IF NOT EXISTS email_templates (type TEXT PRIMARY KEY, subject TEXT, body TEXT);
 CREATE TABLE IF NOT EXISTS reminders (
   rowid_ INTEGER PRIMARY KEY AUTOINCREMENT,

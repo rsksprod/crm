@@ -81,8 +81,9 @@ function queueMail(db, ctx, a, packId, beatIds = []) {
   const what = packId || beatIds.join(' ');
   if (db.prepare('SELECT 1 FROM outbox WHERE artist_id=? AND pack_id=? AND beat_ids=?').get(a.id, packId || '', beatIds.join(' '))
     && db.prepare("SELECT 1 FROM outbox WHERE artist_id=? AND pack_id=? AND beat_ids=? AND status<>'отправлено'").get(a.id, packId || '', beatIds.join(' '))) return [`${who(a)}: письмо ${what} уже в списке («письма»)`];
-  db.prepare("INSERT INTO outbox (artist_id,pack_id,beat_ids,created,status,error) VALUES (?,?,?,?,'ждёт','')").run(a.id, packId || '', beatIds.join(' '), ctx.today);
-  return [`${who(a)}: письмо ${what} поставлено в очередь, уйдёт с ноутбука`];
+  const sender = ctx.sender || db.prepare("SELECT value FROM meta WHERE key='sender'").get()?.value || '1';
+  db.prepare("INSERT INTO outbox (artist_id,pack_id,beat_ids,created,status,error,sender) VALUES (?,?,?,?,'ждёт','',?)").run(a.id, packId || '', beatIds.join(' '), ctx.today, sender);
+  return [`${who(a)}: письмо ${what} поставлено в очередь (почта ${sender}), уйдёт с ноутбука`];
 }
 
 function doOutbox(db, what) {
@@ -306,8 +307,8 @@ function doConfirm(db, ctx, p) {
 }
 
 export function runCommand(db, text, { today = todayIn(), source = 'app' } = {}) {
-  const ctx = { today, source };
   const p = parse(text, today);
+  const ctx = { today, source, sender: p.sender };
   const run = db.transaction(() => {
     const each = (targets, fn) => {
       if (!targets.length) return ['Не указан артист'];
@@ -331,6 +332,10 @@ export function runCommand(db, text, { today = todayIn(), source = 'app' } = {})
         return rows.length ? [`История покупок ${who(a)}:`, ...rows.map((r) => `${fmtDMY(r.date)} — ${r.status}, $${r.amount}, ${r.beat} (${r.license_type})`)] : [`${who(a)}: покупок нет`];
       });
       case 'reminder': return doReminder(db, ctx, p);
+      case 'sender': {
+        db.prepare("INSERT OR REPLACE INTO meta (key,value) VALUES ('sender',?)").run(p.sender);
+        return [`Почта по умолчанию: ${p.sender}`];
+      }
       case 'outbox': return doOutbox(db, p.what);
       case 'vpis': return each(p.targets, (a) => queueMail(db, ctx, a, 'ВПИС'));
       case 'stats': return statsLines(db, ctx, p.period);
